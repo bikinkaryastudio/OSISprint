@@ -1,0 +1,39 @@
+{
+  "name": "osis-printhub-admin",
+  "version": "1.0.0",
+  "description": "OSIS PrintHub Admin - aplikasi desktop Windows untuk PC petugas cetak",
+  "main": "main.js",
+  "author": "OSIS Gallery Arkan",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win portable --publish never"
+  },
+  "build": {
+    "appId": "id.my.galleryarkan.osisprinthub",
+    "productName": "OSIS-PrintHub-Admin",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-v${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}

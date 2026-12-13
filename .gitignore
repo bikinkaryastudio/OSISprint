@@ -1,0 +1,8 @@
+node_modules/
+dist/
+freebuff-sites-build/
+.wrangler/
+desktop/node_modules/
+desktop/dist/
+.env
+.DS_Store
