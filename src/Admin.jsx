@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "./api.js";
+import { isDesktopApp, useUsbPrinterStatus } from "./desktop.js";
 import { Badge, Button, Card, Field, Notice } from "./ui.jsx";
 import { fmtSize, fmtTime } from "./utils.js";
 import Dashboard from "./tabs/Dashboard.jsx";
@@ -166,6 +167,10 @@ export default function Admin({ state, toast }) {
   const kunciMeja = state.settings.kunciMeja;
   const namaPrinter = state.printer?.nama_printer || "";
   const isSuper = shift?.tipe === "SUPER_ADMIN";
+  const desktop = isDesktopApp();
+
+  // Status printer USB di PC ini, dikirim main.js tiap 10 detik.
+  const usbPrinter = useUsbPrinterStatus();
 
   const auth = useMemo(
     () => ({ pin, token: shift?.token || "" }),
@@ -788,14 +793,34 @@ export default function Admin({ state, toast }) {
     );
   }
 
-  const pr = printerState(state.printer);
-  const statusAktif = !state.printer
-    ? "offline"
-    : state.printer.kondisi_fisik === "error"
-    ? "kendala"
-    : state.printer.status_koneksi === "online"
-    ? "online"
-    : "offline";
+  const serverPr = printerState(state.printer);
+  // Di aplikasi desktop, status printer dibaca langsung dari USB PC ini.
+  const pr =
+    desktop && usbPrinter
+      ? usbPrinter.connected
+        ? {
+            tone: "online",
+            label: "Printer Online",
+            sub: `${usbPrinter.name || "Printer USB"} · USB lokal`,
+          }
+        : {
+            tone: "offline",
+            label: "Printer Offline",
+            sub: usbPrinter.detail || "Cek kabel USB printer",
+          }
+      : serverPr;
+  const statusAktif =
+    desktop && usbPrinter
+      ? usbPrinter.connected
+        ? "online"
+        : "offline"
+      : !state.printer
+      ? "offline"
+      : state.printer.kondisi_fisik === "error"
+      ? "kendala"
+      : state.printer.status_koneksi === "online"
+      ? "online"
+      : "offline";
   const hbAge = hbAt ? Math.max(0, Math.round((Date.now() - hbAt) / 1000)) : null;
   const hbTone = hbError ? "offline" : hbAge === null ? "unknown" : hbAge > 30 ? "warn" : "online";
   const hbText =
@@ -888,7 +913,11 @@ export default function Admin({ state, toast }) {
                 onClick={() => setPrinterMenu((v) => !v)}
                 aria-haspopup="menu"
                 aria-expanded={printerMenu}
-                title="Atur status & nama printer"
+                title={
+                  desktop
+                    ? "Status printer USB dibaca aplikasi desktop. Klik untuk mengatur status & nama printer di server."
+                    : "Atur status & nama printer"
+                }
               >
                 <span className="hb-dot" />
                 <div className="hb-text">
@@ -973,6 +1002,9 @@ export default function Admin({ state, toast }) {
                 <small>
                   {hbTone === "offline" ? "gagal terkirim" : hbText} ·{" "}
                   {fmtTime(new Date().toISOString())}
+                  {desktop && usbPrinter
+                    ? ` · USB ${usbPrinter.connected ? "siap" : "terputus"}`
+                    : ""}
                 </small>
               </div>
             </div>

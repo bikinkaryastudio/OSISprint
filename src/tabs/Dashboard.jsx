@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { api, fileUrl } from "../api.js";
+import { isDesktopApp, printViaDesktop, useQueueNotifications } from "../desktop.js";
 import { printDocument } from "../printDocument.js";
 import {
   Badge,
@@ -26,6 +27,10 @@ export default function Dashboard({ state, petugas, accessLogId, toast }) {
   const [showDone, setShowDone] = useState(false);
   const chime = useChime();
   const knownIds = useRef(null);
+  const desktop = isDesktopApp();
+
+  // Notifikasi Windows (aplikasi desktop) untuk antrean cetak baru.
+  useQueueNotifications(requests);
 
   // Bunyi notifikasi untuk pengajuan baru selama dashboard terbuka.
   useEffect(() => {
@@ -110,21 +115,23 @@ export default function Dashboard({ state, petugas, accessLogId, toast }) {
     if (!r.file) return toast("Antrean ini tidak punya file.", "danger");
 
     const url = absoluteFileUrl(r);
-    const electron = window.electronAPI;
 
     setPrintingId(r.id);
     try {
-      if (electron?.printFile) {
-        const ok = await electron.printFile(url);
-        if (ok !== true) {
+      if (desktop) {
+        const res = await printViaDesktop(url);
+        if (!res.ok) {
           toast(
-            "Gagal mencetak, periksa koneksi kabel USB printer.",
+            res.error || "Gagal mencetak, periksa koneksi kabel USB printer.",
             "danger"
           );
           return;
         }
         await api.finish(r.id, petugas, accessLogId);
-        toast(`${r.kode} tercetak — selesai oleh ${petugas}.`, "success");
+        toast(
+          `${r.kode} tercetak${res.printer ? ` di ${res.printer}` : ""} — selesai oleh ${petugas}.`,
+          "success"
+        );
       } else {
         const ok = await printDocument({
           url,
@@ -282,8 +289,8 @@ export default function Dashboard({ state, petugas, accessLogId, toast }) {
                         disabled={printingId === r.id || !r.file}
                         onClick={() => printNow(r)}
                         title={
-                          window.electronAPI?.printFile
-                            ? "Cetak langsung ke printer default PC ini (antrean langsung selesai bila berhasil)."
+                          desktop
+                            ? "Cetak senyap ke printer USB PC ini lewat aplikasi desktop (antrean langsung selesai bila berhasil)."
                             : "Buka dialog cetak browser. Antrean dicatat selesai setelah Anda menekan Selesai Print."
                         }
                       >

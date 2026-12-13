@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { api, fileUrl } from "./api.js";
+import { isDesktopApp, printViaDesktop } from "./desktop.js";
 import { printDocument } from "./printDocument.js";
 import { Button, Card, Field, Notice, Progress } from "./ui.jsx";
 import { fmtTime } from "./utils.js";
@@ -58,13 +59,15 @@ export default function GuestPrint({ state, toast }) {
 
   async function cetak(rec) {
     const url = new URL(fileUrl(rec.file.storedName), window.location.origin).href;
-    const electron = window.electronAPI;
     setPrinting(true);
     try {
-      if (electron?.printFile) {
-        const ok = await electron.printFile(url);
-        if (ok !== true)
-          toast("Gagal mencetak. Periksa koneksi kabel USB printer.", "danger");
+      if (isDesktopApp()) {
+        const res = await printViaDesktop(url);
+        if (!res.ok)
+          toast(
+            res.error || "Gagal mencetak. Periksa koneksi kabel USB printer.",
+            "danger"
+          );
       } else {
         const ok = await printDocument({
           url,

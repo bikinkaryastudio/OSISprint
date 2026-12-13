@@ -14,33 +14,9 @@ const https = require('https');
 const http = require('http');
 
 const APP_ID = 'id.my.galleryarkan.osisprinthub';
-// Aplikasi PC Utama selalu membuka halaman admin (login Petugas Piket / Super Admin).
-const ADMIN_URL = 'https://printerosis.galleryarkan.my.id/admin';
+// Subdomain khusus admin: root domain langsung membuka panel Akses PC Utama OSIS.
+const ADMIN_URL = 'https://printerosisadmin.galleryarkan.my.id';
 const PRINTER_POLL_MS = 10000;
-const MAX_ADMIN_REDIRECTS = 5;
-let adminRedirects = 0;
-
-// URL dianggap benar hanya bila pathname-nya /admin.
-function isAdminUrl(rawUrl) {
-  try {
-    const { pathname } = new URL(rawUrl);
-    return pathname.replace(/\/+$/, '') === '/admin';
-  } catch (_) {
-    return false;
-  }
-}
-
-function ensureAdminPage() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  const currentUrl = mainWindow.webContents.getURL();
-  if (isAdminUrl(currentUrl)) {
-    adminRedirects = 0;
-    return;
-  }
-  if (adminRedirects >= MAX_ADMIN_REDIRECTS) return;
-  adminRedirects += 1;
-  mainWindow.loadURL(ADMIN_URL);
-}
 
 app.setAppUserModelId(APP_ID);
 
@@ -75,8 +51,6 @@ function createWindow() {
   });
 
   mainWindow.webContents.on('did-finish-load', () => {
-    // Bila halaman bukan /admin (misal layar "Akses Terbatas" pemohon), paksa ulang.
-    ensureAdminPage();
     checkUsbPrinter();
   });
 
