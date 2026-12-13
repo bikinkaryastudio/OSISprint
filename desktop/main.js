@@ -14,8 +14,33 @@ const https = require('https');
 const http = require('http');
 
 const APP_ID = 'id.my.galleryarkan.osisprinthub';
+// Aplikasi PC Utama selalu membuka halaman admin (login Petugas Piket / Super Admin).
 const ADMIN_URL = 'https://printerosis.galleryarkan.my.id/admin';
 const PRINTER_POLL_MS = 10000;
+const MAX_ADMIN_REDIRECTS = 5;
+let adminRedirects = 0;
+
+// URL dianggap benar hanya bila pathname-nya /admin.
+function isAdminUrl(rawUrl) {
+  try {
+    const { pathname } = new URL(rawUrl);
+    return pathname.replace(/\/+$/, '') === '/admin';
+  } catch (_) {
+    return false;
+  }
+}
+
+function ensureAdminPage() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const currentUrl = mainWindow.webContents.getURL();
+  if (isAdminUrl(currentUrl)) {
+    adminRedirects = 0;
+    return;
+  }
+  if (adminRedirects >= MAX_ADMIN_REDIRECTS) return;
+  adminRedirects += 1;
+  mainWindow.loadURL(ADMIN_URL);
+}
 
 app.setAppUserModelId(APP_ID);
 
@@ -32,6 +57,7 @@ function createWindow() {
     title: 'OSIS PrintHub — Admin',
     autoHideMenuBar: true,
     backgroundColor: '#F4F5F7',
+    icon: path.join(__dirname, 'assets', 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -49,7 +75,18 @@ function createWindow() {
   });
 
   mainWindow.webContents.on('did-finish-load', () => {
+    // Bila halaman bukan /admin (misal layar "Akses Terbatas" pemohon), paksa ulang.
+    ensureAdminPage();
     checkUsbPrinter();
+  });
+
+  // Cegah halaman lain menggantikan halaman admin di jendela yang sama.
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const sameSite = url.startsWith(new URL(ADMIN_URL).origin);
+    if (!sameSite) {
+      event.preventDefault();
+      shell.openExternal(url);
+    }
   });
 
   mainWindow.on('closed', () => {
